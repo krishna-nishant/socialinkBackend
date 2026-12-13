@@ -9,26 +9,27 @@ import { connectDB } from "./lib/db.js";
 
 import authRoutes from "./routes/auth.route.js";
 import messageRoutes from "./routes/message.route.js";
-import { app, server } from "./lib/socket.js";
+import { app, server, allowedOrigins } from "./lib/socket.js";
 
 dotenv.config();
 
-const PORT = process.env.PORT;
+const PORT = process.env.PORT || 3000;
 const __dirname = path.resolve();
 
-app.use(express.json());
+// Profile pictures and image messages are sent as base64 data URLs, which
+// exceed the default 100kb JSON body limit
+app.use(express.json({ limit: "10mb" }));
 app.use(cookieParser());
-const allowedOrigins = [
-  "http://localhost:5173",
-  "https://socialink-chat.vercel.app"
-];
-
 app.use(
   cors({
     origin: allowedOrigins,
     credentials: true,
   })
 );
+
+app.get(["/", "/api/health"], (req, res) => {
+  res.status(200).json({ status: "ok", service: "socialink-backend" });
+});
 
 app.use("/api/auth", authRoutes);
 app.use("/api/messages", messageRoutes);
