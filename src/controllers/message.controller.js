@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import User from "../models/user.model.js";
 import Message from "../models/message.model.js";
 
@@ -21,6 +22,10 @@ export const getMessages = async (req, res) => {
     const { id: userToChatId } = req.params;
     const myId = req.user._id;
 
+    if (!mongoose.Types.ObjectId.isValid(userToChatId)) {
+      return res.status(400).json({ message: "Invalid user id" });
+    }
+
     const messages = await Message.find({
       $or: [
         { senderId: myId, receiverId: userToChatId },
@@ -41,6 +46,27 @@ export const sendMessage = async (req, res) => {
     const { id: receiverId } = req.params;
     const senderId = req.user._id;
 
+    if (!mongoose.Types.ObjectId.isValid(receiverId)) {
+      return res.status(400).json({ message: "Invalid user id" });
+    }
+    if (text != null && typeof text !== "string") {
+      return res.status(400).json({ message: "Message text must be a string" });
+    }
+    if (!text?.trim() && !image) {
+      return res.status(400).json({ message: "Message cannot be empty" });
+    }
+    if (text && text.length > 2000) {
+      return res.status(400).json({ message: "Message is too long (max 2000 characters)" });
+    }
+    if (image && (typeof image !== "string" || !image.startsWith("data:image/"))) {
+      return res.status(400).json({ message: "Image must be an image data URL" });
+    }
+
+    const receiverExists = await User.exists({ _id: receiverId });
+    if (!receiverExists) {
+      return res.status(404).json({ message: "Recipient not found" });
+    }
+
     let imageUrl;
     if (image) {
       // Upload base64 image to cloudinary
@@ -51,7 +77,7 @@ export const sendMessage = async (req, res) => {
     const newMessage = new Message({
       senderId,
       receiverId,
-      text,
+      text: text?.trim(),
       image: imageUrl,
     });
 
