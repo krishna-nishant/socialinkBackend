@@ -1,4 +1,4 @@
-import { generateToken } from "../lib/utils.js";
+import { cookieOptions, generateToken } from "../lib/utils.js";
 import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import cloudinary from "../lib/cloudinary.js";
@@ -8,6 +8,15 @@ export const signup = async (req, res) => {
   try {
     if (!fullName || !email || !password) {
       return res.status(400).json({ message: "All fields are required" });
+    }
+
+    // Reject objects such as {"$ne": null} so they can't be used as query operators
+    if (typeof fullName !== "string" || typeof email !== "string" || typeof password !== "string") {
+      return res.status(400).json({ message: "Invalid input" });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ message: "Please enter a valid email address" });
     }
 
     if (password.length < 6) {
@@ -29,14 +38,15 @@ export const signup = async (req, res) => {
 
     if (newUser) {
       // generate jwt token here
-      generateToken(newUser._id, res);
       await newUser.save();
+      const token = generateToken(newUser._id, res);
 
       res.status(201).json({
         _id: newUser._id,
         fullName: newUser.fullName,
         email: newUser.email,
         profilePic: newUser.profilePic,
+        token,
       });
     } else {
       res.status(400).json({ message: "Invalid user data" });
@@ -50,6 +60,10 @@ export const signup = async (req, res) => {
 export const login = async (req, res) => {
   const { email, password } = req.body;
   try {
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
+      return res.status(400).json({ message: "Email and password are required" });
+    }
+
     const user = await User.findOne({ email });
 
     if (!user) {
@@ -61,13 +75,14 @@ export const login = async (req, res) => {
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    generateToken(user._id, res);
+    const token = generateToken(user._id, res);
 
     res.status(200).json({
       _id: user._id,
       fullName: user.fullName,
       email: user.email,
       profilePic: user.profilePic,
+      token,
     });
   } catch (error) {
     console.log("Error in login controller", error.message);
@@ -77,7 +92,8 @@ export const login = async (req, res) => {
 
 export const logout = (req, res) => {
   try {
-    res.cookie("jwt", "", { maxAge: 0 });
+    // Must match the attributes used when setting the cookie or the browser keeps it
+    res.clearCookie("jwt", cookieOptions);
     res.status(200).json({ message: "Logged out successfully" });
   } catch (error) {
     console.log("Error in logout controller", error.message);
@@ -92,6 +108,9 @@ export const updateProfile = async (req, res) => {
 
     if (!profilePic) {
       return res.status(400).json({ message: "Profile pic is required" });
+    }
+    if (typeof profilePic !== "string" || !profilePic.startsWith("data:image/")) {
+      return res.status(400).json({ message: "Profile pic must be an image data URL" });
     }
 
     const uploadResponse = await cloudinary.uploader.upload(profilePic);
