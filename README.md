@@ -76,6 +76,8 @@ The backend provides the API, database connectivity, authentication services, re
    CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
    CLOUDINARY_API_KEY=your_cloudinary_api_key
    CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+   # optional: extra allowed frontend origins, comma-separated
+   CLIENT_URL=https://your-preview.vercel.app
    ```
 
 3. Start the development server:
@@ -85,7 +87,7 @@ The backend provides the API, database connectivity, authentication services, re
 
 ## Deployment
 
-The backend is currently deployed on Render at [https://socialink-api.onrender.com](https://socialink-api.onrender.com)
+The backend is currently deployed on Render at [https://socialinkbackend.onrender.com](https://socialinkbackend.onrender.com/api/health)
 
 ## Note
 
